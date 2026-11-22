@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'accountType',
+          'verificationStatus', 'discountRate', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.discountRate == 0
+        && request.resource.data.accountType in [
+          'regular', 'student', 'author', 'trade_partner', 'library', 'institution'
+        ]
+        && request.resource.data.verificationStatus in ['pending', 'not_required'];
+      allow update: if isAdmin() || (
+        isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'updatedAt'])
+      );
+      allow delete: if isAdmin();
+
+      match /{privateCollection}/{documentId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    match /orders/{orderId} {
+      allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin();
+    }
+
+    match /reviews/{bookId}/entries/{userId} {
+      allow read: if isAdmin()
+        || resource.data.status == 'approved'
+        || isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          'bookId', 'userId', 'userDisplayName', 'rating', 'title',
+          'body', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.bookId == bookId
+        && request.resource.data.userId == userId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && resource.data.userId == userId
+        && request.resource.data.userId == userId
+        && request.resource.data.bookId == bookId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'userDisplayName', 'rating', 'title', 'body', 'status', 'updatedAt'
+          ])
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

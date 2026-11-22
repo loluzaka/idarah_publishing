@@ -6,34 +6,23 @@ import { client } from '@/app/sanityClient';
 import { LayoutDashboard, Package, MessageSquare, IndianRupee, BookOpen, AlertCircle, Clock, type LucideIcon } from 'lucide-react';
 import { db } from '@/app/lib/firebase';
 import { collectionGroup, getDocs, query, where } from 'firebase/firestore';
+import { subscribeAllOrders, type Order } from '@/app/lib/orders';
 
 interface Stat { label: string; value: string | number; Icon: LucideIcon; hint?: string; }
 
-interface RecentOrder { orderId: string; customerName?: string; status?: string; totalAmount?: number; }
-
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<{ orders: number; pendingOrders: number; pendingReviews: number; revenue: number; totalBooks: number; outOfStock: number } | null>(null);
-  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
+  const [stats, setStats] = useState<{ orders: number; pendingOrders: number; pendingReviews: number; revenue: number; totalBooks: number; outOfStock: number; missingWeights: number } | null>(null);
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       try {
-        // Sanity stats
-        const [orderStats, recent, bookStats] = await Promise.all([
-          client.fetch(`{
-            "total": count(*[_type == "order"]),
-            "pending": count(*[_type == "order" && status == "pending_sync"]),
-            "revenue": math::sum(*[_type == "order"].totalAmount)
-          }`),
-          client.fetch(`*[_type == "order"] | order(_createdAt desc) [0...5]{
-            orderId, status, totalAmount, customerName, _createdAt
-          }`),
-          client.fetch(`{
+        const bookStats = await client.fetch(`{
             "total": count(*[_type == "book"]),
-            "outOfStock": count(*[_type == "book" && defined(stock) && stock == 0])
-          }`),
-        ]);
+            "outOfStock": count(*[_type == "book" && defined(stock) && stock == 0]),
+            "missingWeights": count(*[_type == "book" && !defined(weightGrams)])
+          }`);
 
         // Firestore: count pending reviews across all books
         let pendingReviews = 0;
@@ -45,21 +34,42 @@ export default function AdminDashboardPage() {
           console.warn('Failed to count pending reviews (Firestore index may be required):', err);
         }
 
-        setStats({
-          orders: orderStats?.total ?? 0,
-          pendingOrders: orderStats?.pending ?? 0,
+        setStats((current) => ({
+          orders: current?.orders ?? 0,
+          pendingOrders: current?.pendingOrders ?? 0,
+          revenue: current?.revenue ?? 0,
           pendingReviews,
-          revenue: orderStats?.revenue ?? 0,
           totalBooks: bookStats?.total ?? 0,
           outOfStock: bookStats?.outOfStock ?? 0,
-        });
-        setRecentOrders(recent ?? []);
+          missingWeights: bookStats?.missingWeights ?? 0,
+        }));
       } catch (err) {
         console.error('Dashboard fetch failed:', err);
-      } finally {
-        setLoading(false);
       }
     })();
+
+    const unsubscribe = subscribeAllOrders(
+      (orders) => {
+        setRecentOrders(orders.slice(0, 5));
+        setStats((current) => ({
+          orders: orders.length,
+          pendingOrders: orders.filter((order) => order.status === 'pending_payment').length,
+          revenue: orders
+            .filter((order) => order.status !== 'pending_payment' && order.status !== 'cancelled')
+            .reduce((sum, order) => sum + order.total, 0),
+          pendingReviews: current?.pendingReviews ?? 0,
+          totalBooks: current?.totalBooks ?? 0,
+          outOfStock: current?.outOfStock ?? 0,
+          missingWeights: current?.missingWeights ?? 0,
+        }));
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Dashboard order subscription failed:', err);
+        setLoading(false);
+      }
+    );
+    return unsubscribe;
   }, []);
 
   const cards: Stat[] = stats ? [
@@ -69,6 +79,7 @@ export default function AdminDashboardPage() {
     { label: 'Pending Reviews', value: stats.pendingReviews, Icon: MessageSquare, hint: 'Awaiting approval' },
     { label: 'Total Books',     value: stats.totalBooks,    Icon: BookOpen },
     { label: 'Out of Stock',    value: stats.outOfStock,    Icon: AlertCircle,  hint: 'Restock needed' },
+    { label: 'Missing Weights', value: stats.missingWeights, Icon: AlertCircle, hint: 'Estimated at checkout' },
   ] : [];
 
   return (
@@ -146,7 +157,7 @@ export default function AdminDashboardPage() {
                       <td className="p-4 font-mono">{o.orderId}</td>
                       <td className="p-4">{o.customerName}</td>
                       <td className="p-4"><span className="text-[9px] uppercase tracking-widest font-bold px-2 py-1 rounded-sm bg-[#7D5A34]/5 text-[#7D5A34]">{(o.status ?? '').replace(/_/g, ' ')}</span></td>
-                      <td className="p-4 text-right font-bold">₹{o.totalAmount ?? 0}</td>
+                      <td className="p-4 text-right font-bold">₹{o.total}</td>
                     </tr>
                   ))}
                 </tbody>

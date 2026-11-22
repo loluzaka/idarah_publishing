@@ -27,6 +27,8 @@ const COUNTRIES = [
 
 interface EnrichedItem extends CartItem {
   weightGrams?: number;
+  pages?: number;
+  binding?: string;
   originalPrice?: number;
   basePrice?: number;
 }
@@ -64,7 +66,7 @@ export default function CheckoutPage() {
   // The cart is cleared on payment, so keep what the invoice needs.
   const [invoice, setInvoice] = useState<{
     cart: CartItem[]; subtotal: number; discountAmount: number;
-    postageCost: number; handlingCharge: number; totalWeight: number;
+    postageCost: number; handlingCharge: number; totalWeight: number; estimatedBookCount: number;
   } | null>(null);
 
   useEffect(() => {
@@ -80,8 +82,8 @@ export default function CheckoutPage() {
     (async () => {
       try {
         const ids = cart.map(i => i.id);
-        const books: { _id: string; weightGrams?: number | null; price?: number; originalPrice?: number }[] = await client.fetch(
-          `*[_type == "book" && _id in $ids]{ _id, weightGrams, price, originalPrice }`,
+        const books: { _id: string; weightGrams?: number | null; pages?: number | null; binding?: string | null; price?: number; originalPrice?: number }[] = await client.fetch(
+          `*[_type == "book" && _id in $ids]{ _id, weightGrams, pages, binding, price, originalPrice }`,
           { ids }
         );
         const bookMap = new Map(books.map(b => [b._id, b]));
@@ -90,6 +92,8 @@ export default function CheckoutPage() {
           return {
             ...item,
             weightGrams: b?.weightGrams ?? undefined,
+            pages: b?.pages ?? undefined,
+            binding: b?.binding ?? undefined,
             basePrice: b?.price ?? undefined,
             originalPrice: b?.originalPrice ?? undefined,
           };
@@ -118,7 +122,7 @@ export default function CheckoutPage() {
     [pricedCart]
   );
 const shipping = useMemo(() => calculateShipping(
-    enriched.map(i => ({ quantity: i.quantity, weightGrams: i.weightGrams })),
+    enriched.map(i => ({ quantity: i.quantity, weightGrams: i.weightGrams, pages: i.pages, binding: i.binding })),
     { country }
   ), [enriched, country]);  const postageCost = shipping.postageCost ?? 0;
   const handlingCharge = shipping.handlingCharge ?? 0;
@@ -218,6 +222,7 @@ const shipping = useMemo(() => calculateShipping(
     <div class="totals-row"><span>Subtotal</span><span>₹${invoice.subtotal}</span></div>
     ${invoice.discountAmount > 0 ? `<div class="totals-row" style="color:#7d5a34"><span>Discount (${discountRate}%)</span><span>-₹${invoice.discountAmount}</span></div>` : ''}
     <div class="totals-row"><span>Shipping (India Post — Gyan Post, ${invoice.totalWeight}g)</span><span>₹${invoice.postageCost}</span></div>
+    ${invoice.estimatedBookCount > 0 ? `<div class="totals-row"><span>Books using estimated weights</span><span>${invoice.estimatedBookCount}</span></div>` : ''}
     <div class="totals-row"><span>Handling &amp; Packaging</span><span>₹${invoice.handlingCharge}</span></div>
     <div class="totals-row final"><span>Total Paid</span><span>₹${paidAmount}</span></div>
   </div>
@@ -243,7 +248,7 @@ const shipping = useMemo(() => calculateShipping(
   const handlePaid = (orderId: string) => {
     setGeneratedOrderId(orderId);
     setPaidAmount(estimatedTotal);
-    setInvoice({ cart: pricedCart, subtotal, discountAmount, postageCost, handlingCharge, totalWeight: shipping.totalWeight });
+    setInvoice({ cart: pricedCart, subtotal, discountAmount, postageCost, handlingCharge, totalWeight: shipping.totalWeight, estimatedBookCount: shipping.estimatedBookCount });
     setOrderComplete(true);
     clearCart();
   };
@@ -459,6 +464,12 @@ const shipping = useMemo(() => calculateShipping(
                     <span className={rowLabelClass}>Weight (incl. {PACKAGING_WEIGHT_GRAMS}g pkg)</span>
                     <span className={rowValueClass}>{shipping.totalWeight} g</span>
                   </div>
+
+                  {shipping.estimatedBookCount > 0 && (
+                    <p className="text-[10px] text-amber-800 leading-relaxed">
+                      Shipping uses estimated weights for {shipping.estimatedBookCount} {shipping.estimatedBookCount === 1 ? 'book' : 'books'}. Books missing page and binding details are temporarily estimated at 500 g each.
+                    </p>
+                  )}
 
                   {shipping.requiresQuote && (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-sm text-[11px] text-amber-800 leading-relaxed mt-2 flex items-start gap-2">

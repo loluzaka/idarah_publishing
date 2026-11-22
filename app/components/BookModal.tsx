@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
+import Image from 'next/image';
 import { client, urlFor } from '@/app/sanityClient';
 import type { SanityImage } from '@/app/lib/sanity-types';
 import { addRecentlyViewedBook } from '@/app/lib/recommendations';
@@ -411,9 +412,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                   {book.coverImage?.asset && (
                     <button
                       onClick={() => { const u = getImageUrl(book.coverImage); if (u) setActiveViewportImageUrl(u); }}
-                      className={`border rounded-sm overflow-hidden aspect-[3/4] flex-shrink-0 transition-all ${activeViewportImageUrl === getImageUrl(book.coverImage) ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/20' : 'border-[#1A1A1A]/10 opacity-75 hover:opacity-100'}`}
+                      className={`relative border rounded-sm overflow-hidden aspect-[3/4] flex-shrink-0 transition-all ${activeViewportImageUrl === getImageUrl(book.coverImage) ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/20' : 'border-[#1A1A1A]/10 opacity-75 hover:opacity-100'}`}
                     >
-                      <img src={getImageUrl(book.coverImage, 120) || ''} alt="Cover Miniature" className="w-full h-full object-cover" />
+                      <Image src={getImageUrl(book.coverImage, 120) || ''} alt="Cover Miniature" fill sizes="80px" unoptimized className="object-cover" />
                     </button>
                   )}
                   {hasContents && validContentsImages.map((img, idx: number) => {
@@ -424,9 +425,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                       <button
                         key={`mini-${idx}`}
                         onClick={() => setActiveViewportImageUrl(imgUrl)}
-                        className={`border rounded-sm overflow-hidden aspect-[3/4] flex-shrink-0 transition-all ${activeViewportImageUrl === imgUrl ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/20' : 'border-[#1A1A1A]/10 opacity-75 hover:opacity-100'}`}
+                        className={`relative border rounded-sm overflow-hidden aspect-[3/4] flex-shrink-0 transition-all ${activeViewportImageUrl === imgUrl ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/20' : 'border-[#1A1A1A]/10 opacity-75 hover:opacity-100'}`}
                       >
-                        <img src={thumbUrl} alt={`Content Leaf ${idx + 1}`} className="w-full h-full object-cover" />
+                        <Image src={thumbUrl} alt={`Content Leaf ${idx + 1}`} fill sizes="80px" unoptimized className="object-cover" />
                       </button>
                     );
                   })}
@@ -486,12 +487,15 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                   <button
                     onClick={() => openMobileGallery('contents')}
                     aria-label="Open cover and contents"
-                    className="flex-shrink-0"
+                    className="relative h-28 w-20 flex-shrink-0"
                   >
-                    <img
+                    <Image
                       src={getImageUrl(book.coverImage, 240) || ''}
                       alt={book.title}
-                      className="h-28 w-auto rounded-sm object-contain shadow-md"
+                      fill
+                      sizes="80px"
+                      unoptimized
+                      className="rounded-sm object-contain shadow-md"
                     />
                   </button>
                 )}
@@ -553,9 +557,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                           <button
                             onClick={() => { const u = getImageUrl(book.coverImage); if (u) setActiveViewportImageUrl(u); }}
                             aria-label="Show cover"
-                            className={`aspect-[3/4] w-14 flex-shrink-0 overflow-hidden rounded-sm border transition-all ${activeViewportImageUrl === getImageUrl(book.coverImage) ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/25' : 'border-[#1A1A1A]/15 opacity-70'}`}
+                            className={`relative aspect-[3/4] w-14 flex-shrink-0 overflow-hidden rounded-sm border transition-all ${activeViewportImageUrl === getImageUrl(book.coverImage) ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/25' : 'border-[#1A1A1A]/15 opacity-70'}`}
                           >
-                            <img src={getImageUrl(book.coverImage, 120) || ''} alt="" className="h-full w-full object-cover" />
+                            <Image src={getImageUrl(book.coverImage, 120) || ''} alt="" fill sizes="56px" unoptimized className="object-cover" />
                           </button>
                         )}
                         {validContentsImages.map((img, idx: number) => {
@@ -567,9 +571,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                               key={`m-mini-${idx}`}
                               onClick={() => setActiveViewportImageUrl(imgUrl)}
                               aria-label={`Show contents page ${idx + 1}`}
-                              className={`aspect-[3/4] w-14 flex-shrink-0 overflow-hidden rounded-sm border transition-all ${activeViewportImageUrl === imgUrl ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/25' : 'border-[#1A1A1A]/15 opacity-70'}`}
+                              className={`relative aspect-[3/4] w-14 flex-shrink-0 overflow-hidden rounded-sm border transition-all ${activeViewportImageUrl === imgUrl ? 'border-[#7D5A34] ring-2 ring-[#7D5A34]/25' : 'border-[#1A1A1A]/15 opacity-70'}`}
                             >
-                              <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+                              <Image src={thumbUrl} alt="" fill sizes="56px" unoptimized className="object-cover" />
                             </button>
                           );
                         })}
@@ -821,9 +825,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
                         }}
                         className="text-left border border-[#1A1A1A]/5 p-2 bg-white hover:shadow-sm transition-all group"
                       >
-                        <div className="aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden flex items-center justify-center">
+                        <div className="relative aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden flex items-center justify-center">
                           {coverUrl ? (
-                            <img src={coverUrl} alt={rb.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                            <Image src={coverUrl} alt={rb.title} fill sizes="160px" unoptimized className="object-cover group-hover:scale-105 transition-transform duration-300" />
                           ) : (
                             <span className="text-2xl opacity-20 font-bold">IAD</span>
                           )}

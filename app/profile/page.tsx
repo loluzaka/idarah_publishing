@@ -4,7 +4,8 @@ import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
-import { client, urlFor } from '@/app/sanityClient';
+import { client } from '@/app/sanityClient';
+import SanityImg from '@/app/components/SanityImage';
 import { getWishlist, removeFromWishlist } from '@/app/lib/wishlist';
 import { getRecentlyViewedBooks } from '@/app/lib/recommendations';
 import { formatAuthors, stackedShortAuthors } from '@/app/lib/authors';
@@ -286,8 +287,8 @@ export default function ProfilePage() {
                         <button onClick={() => handleRemoveWishlist(book._id)} className="absolute top-2 right-2 text-[#1A1A1A]/40 hover:text-red-500 z-10 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                        <div className="aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden">
-                          {book.coverImage ? <img src={urlFor(book.coverImage).width(200).url()} alt={book.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-xl opacity-20 font-bold">IAD</div>}
+                        <div className="relative aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden">
+                          {book.coverImage ? <SanityImg image={book.coverImage} alt={book.title} fill sizes="(min-width:640px) 20vw, 50vw" className="object-cover" /> : <div className="w-full h-full flex items-center justify-center text-xl opacity-20 font-bold">IAD</div>}
                         </div>
                         <p className="font-serif text-xs font-bold line-clamp-2">{book.title}</p>
                         <p className="text-[10px] text-[#1A1A1A]/50 mt-0.5 whitespace-pre-line">{stackedShortAuthors(book.authors, book.authorShorts)}</p>
@@ -311,8 +312,8 @@ export default function ProfilePage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     {recentBooks.map(book => (
                       <div key={book._id} className="border border-[#1A1A1A]/5 bg-white p-3 rounded-sm">
-                        <div className="aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden">
-                          {book.coverImage ? <img src={urlFor(book.coverImage).width(200).url()} alt={book.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-xl opacity-20 font-bold">IAD</div>}
+                        <div className="relative aspect-[3/4] bg-[#1A1A1A]/5 mb-2 overflow-hidden">
+                          {book.coverImage ? <SanityImg image={book.coverImage} alt={book.title} fill sizes="(min-width:640px) 20vw, 50vw" className="object-cover" /> : <div className="w-full h-full flex items-center justify-center text-xl opacity-20 font-bold">IAD</div>}
                         </div>
                         <p className="font-serif text-xs font-bold line-clamp-2">{book.title}</p>
                         <p className="text-[10px] text-[#1A1A1A]/50 mt-0.5 whitespace-pre-line">{stackedShortAuthors(book.authors, book.authorShorts)}</p>

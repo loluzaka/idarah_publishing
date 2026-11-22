@@ -13,12 +13,14 @@ import {
   doc,
   updateDoc,
   getDocs,
+  onSnapshot,
   query,
   orderBy,
   where,
   serverTimestamp,
   Timestamp,
   type DocumentData,
+  type Unsubscribe,
 } from 'firebase/firestore';
 
 export const ORDER_STATUSES = [
@@ -48,6 +50,7 @@ export interface OrderItem {
   price: number;         // customer-final unit price (₹, post-discount)
   quantity: number;
   weightGrams?: number;
+  weightEstimated?: boolean;
 }
 
 export interface OrderAddress {
@@ -137,6 +140,7 @@ function normItem(raw: DocumentData): OrderItem {
     price: Number(raw.price) || 0,
     quantity: Number(raw.quantity) || 1,
     weightGrams: raw.weightGrams != null ? Number(raw.weightGrams) : undefined,
+    weightEstimated: raw.weightEstimated === true,
   };
 }
 
@@ -196,6 +200,19 @@ export async function getAllOrders(): Promise<Order[]> {
     console.warn('getAllOrders failed:', err);
     return [];
   }
+}
+
+/** Subscribe to all orders for the admin dashboard, newest first. */
+export function subscribeAllOrders(
+  onOrders: (orders: Order[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const q = query(ordersCol(), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    snap => onOrders(snap.docs.map(d => fromSnap(d.id, d.data()))),
+    onError
+  );
 }
 
 // ─── Writes ───────────────────────────────────────────────────────────────────

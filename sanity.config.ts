@@ -192,8 +192,8 @@ const bookType = {
       name: 'weightGrams',
       title: 'Weight (grams)',
       type: 'number',
-      description: 'Physical weight of one copy. Used to compute India Post Gyan Post shipping. Estimate for hardcovers: pages × 2g; paperbacks: pages × 1.5g.',
-      validation: (Rule: SanityRule) => Rule.min(0).integer(),
+      description: 'Enter the measured weight of one copy for accurate shipping. Until entered, checkout estimates hardcovers at pages × 2g, paperbacks at pages × 1.5g, or temporarily uses 500g when page/binding data is missing.',
+      validation: (Rule: SanityRule) => Rule.required().min(1).integer().error('Enter a positive whole-number weight in grams.'),
     },
     {
       name: 'language',

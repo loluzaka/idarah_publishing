@@ -7,6 +7,7 @@
 // carousel is at rest or the tab is hidden.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -277,11 +278,13 @@ export function CoverflowCarousel({
             className="absolute left-1/2 top-3 cursor-pointer will-change-transform"
             style={{ width: "var(--cf-w, 220px)", height: "var(--cf-h, 308px)", marginLeft: "calc(var(--cf-w, 220px) / -2)" }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- URL comes pre-sized/cropped from the Sanity CDN */}
-            <img
+            <Image
               src={s.src}
               alt={s.alt}
               draggable={false}
+              fill
+              sizes="220px"
+              unoptimized
               loading={Math.abs(i - start) <= 4 ? "eager" : "lazy"}
               decoding="async"
               className="h-full w-full rounded-[3px] object-cover shadow-[0_18px_40px_-14px_rgba(26,26,26,0.55)]"

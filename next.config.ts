@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
 
 const nextConfig: NextConfig = {
+  // Keep tracing scoped to this app instead of an unrelated parent lockfile.
+  outputFileTracingRoot: path.resolve(process.cwd()),
+
   images: {
     remotePatterns: [
       {

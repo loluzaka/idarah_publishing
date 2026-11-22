@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 
 const MIN_ZOOM = 1;
@@ -187,15 +188,17 @@ export default function ZoomableImage({ src, alt, onSwipe }: ZoomableImageProps)
         onPointerCancel={endPointer}
       >
         <div
-          className="flex items-center justify-center"
+          className="relative flex items-center justify-center"
           style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={src}
             alt={alt}
             draggable={false}
-            className="w-full h-full object-contain select-none"
+            fill
+            sizes="100vw"
+            unoptimized
+            className="object-contain select-none"
           />
         </div>
       </div>

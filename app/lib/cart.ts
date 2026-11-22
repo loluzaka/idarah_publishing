@@ -11,6 +11,7 @@ export interface CartItem {
 }
 
 const CART_KEY = 'iad_cart';
+export const MAX_ITEM_QUANTITY = 99;
 
 // Coerce arbitrary parsed values into a valid CartItem, including carts written
 // before books supported multiple authors (`author: string`).
@@ -26,7 +27,9 @@ export function normalizeCartItem(input: unknown): CartItem | null {
     title: typeof raw.title === 'string' ? raw.title : 'Untitled Publication',
     authors: normalizeAuthors(raw.authors, raw.author),
     price: Number.isFinite(price) ? price : 0,
-    quantity: Number.isFinite(quantity) && quantity > 0 ? Math.floor(quantity) : 1,
+    quantity: Number.isFinite(quantity) && quantity > 0
+      ? Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.floor(quantity)))
+      : 1,
   };
 }
 
@@ -71,7 +74,10 @@ export function parseCartSnapshot(snapshot: string): CartItem[] {
 
 export function writeCart(items: CartItem[]): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(CART_KEY, JSON.stringify(items));
+  const normalized = items
+    .map(normalizeCartItem)
+    .filter((item): item is CartItem => item !== null);
+  window.localStorage.setItem(CART_KEY, JSON.stringify(normalized));
   window.dispatchEvent(new Event('storage'));
   window.dispatchEvent(new Event('cartUpdate'));
 }

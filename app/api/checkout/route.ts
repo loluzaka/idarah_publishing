@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { verifyIdToken, getAdminDb } from "@/app/lib/firebase-admin";
 import { client, urlFor } from "@/app/sanityClient";
-import { calculateShipping, normalizeCountry, isIndianCountry } from "@/app/lib/shipping";
+import { calculateShipping, normalizeCountry, isIndianCountry, resolveBookWeight } from "@/app/lib/shipping";
 import { rateLimit, getClientIp, validatePhone, validateEmail, stripTags } from "@/app/lib/security";
 import { getRazorpay, isMagicCheckoutEnabled } from "@/app/lib/razorpay-order";
+import { MAX_ITEM_QUANTITY } from "@/app/lib/cart";
 
 interface AddressInput {
   addressLine1?: string;
@@ -28,6 +29,8 @@ interface SanityBook {
   authors?: unknown;
   price?: number;
   weightGrams?: number | null;
+  pages?: number | null;
+  binding?: string | null;
   coverImage?: unknown;
 }
 
@@ -37,7 +40,8 @@ interface OrderLineItem {
   authors: string[];
   price: number;
   quantity: number;
-  weightGrams?: number;
+  weightGrams: number;
+  weightEstimated: boolean;
 }
 
 interface RzpLineItem {
@@ -108,6 +112,33 @@ export async function POST(req: Request) {
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "cart is empty" }, { status: 400 });
     }
+    if (items.length > 100) {
+      return NextResponse.json({ error: "too many cart items" }, { status: 400 });
+    }
+
+    const quantities = new Map<string, number>();
+    for (const item of items) {
+      if (!item || typeof item.bookId !== "string" || !item.bookId.trim()) {
+        return NextResponse.json({ error: "invalid book id" }, { status: 400 });
+      }
+      const quantity = Number(item.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
+        return NextResponse.json(
+          { error: `Each book quantity must be between 1 and ${MAX_ITEM_QUANTITY}.` },
+          { status: 400 }
+        );
+      }
+      const bookId = item.bookId.trim();
+      const nextQuantity = (quantities.get(bookId) ?? 0) + quantity;
+      if (nextQuantity > MAX_ITEM_QUANTITY) {
+        return NextResponse.json(
+          { error: `Each book quantity must be between 1 and ${MAX_ITEM_QUANTITY}.` },
+          { status: 400 }
+        );
+      }
+      quantities.set(bookId, nextQuantity);
+    }
+    const normalizedItems = [...quantities].map(([bookId, quantity]) => ({ bookId, quantity }));
 
     // 2. Sanitise inputs (validated below, once we know which flow applies).
     const name = stripTags(customerName, 120);
@@ -131,9 +162,9 @@ export async function POST(req: Request) {
     }
 
     // 3. Fetch real prices + weights from Sanity. NEVER use client-supplied prices.
-    const ids = items.map((i) => i.bookId);
+    const ids = normalizedItems.map((i) => i.bookId);
     const books: SanityBook[] = await client.fetch(
-      `*[_type == "book" && _id in $ids]{ _id, title, "authors": authors[]->name, price, weightGrams, coverImage }`,
+      `*[_type == "book" && _id in $ids]{ _id, title, "authors": authors[]->name, price, weightGrams, pages, binding, coverImage }`,
       { ids }
     );
     const byId = new Map<string, SanityBook>(books.map((b) => [b._id, b]));
@@ -141,9 +172,9 @@ export async function POST(req: Request) {
     let subtotal = 0;
     const lineItems: OrderLineItem[] = [];
     const rzpLineItems: RzpLineItem[] = [];
-    const shippingItems: { quantity: number; weightGrams: number | null }[] = [];
+    const shippingItems: { quantity: number; weightGrams: number | null; pages?: number | null; binding?: string | null }[] = [];
 
-    for (const item of items) {
+    for (const item of normalizedItems) {
       const book = item.bookId ? byId.get(item.bookId) : undefined;
       if (!book) {
         return NextResponse.json(
@@ -151,19 +182,21 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+      const qty = item.quantity;
       const unitPrice = Number(book.price) || 0;
       subtotal += unitPrice * qty;
       const authors: string[] = Array.isArray(book.authors)
         ? book.authors.filter((n: unknown): n is string => typeof n === 'string')
         : [];
+      const resolvedWeight = resolveBookWeight(book);
       lineItems.push({
         id: book._id,
         title: book.title,
         authors,
         price: unitPrice,
         quantity: qty,
-        ...(book.weightGrams != null ? { weightGrams: Number(book.weightGrams) } : {}),
+        weightGrams: resolvedWeight.weightGrams,
+        weightEstimated: resolvedWeight.estimated,
       });
       let imageUrl = `${SITE_URL}/icon.png`;
       try { if (book.coverImage) imageUrl = urlFor(book.coverImage).width(600).url(); } catch { /* keep fallback */ }
@@ -181,6 +214,8 @@ export async function POST(req: Request) {
       shippingItems.push({
         quantity: qty,
         weightGrams: book.weightGrams == null ? null : Number(book.weightGrams),
+        pages: book.pages,
+        binding: book.binding,
       });
     }
     subtotal = +subtotal.toFixed(2);

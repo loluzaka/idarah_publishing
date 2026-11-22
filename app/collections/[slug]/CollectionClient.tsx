@@ -14,6 +14,7 @@ import { isPurchasable } from '@/app/lib/stock';
 import { Layers } from 'lucide-react';
 import { useUserProfile } from '@/app/hooks/useUserProfile';
 import { customerPrice } from '@/app/lib/pricing';
+import SanityImg from '@/app/components/SanityImage';
 
 interface CollectionBook {
   _id: string;
@@ -170,16 +171,12 @@ export default function CollectionClient({ slug }: { slug: string }) {
                 const priced = customerPrice(book.price, book.originalPrice, discountRate);
                 const onSale = priced.isDiscounted;
                 const canBuy = isPurchasable(book.stock);
-                const coverUrl = book.coverImage?.asset
-                  ? (() => { try { return urlFor(book.coverImage).width(400).url(); } catch { return null; } })()
-                  : null;
-
                 return (
                   <div key={book._id} className="group flex flex-col justify-between border border-[#1A1A1A]/5 p-4 bg-[#1A1A1A]/[0.01] hover:bg-white hover:shadow-sm transition-all duration-300 relative">
                     <button onClick={() => setSelectedBookId(book._id)} className="cursor-pointer text-left block flex-grow w-full bg-transparent">
                       <div className="aspect-[3/4] bg-[#1A1A1A]/5 border border-[#1A1A1A]/10 w-full mb-4 flex items-center justify-center relative overflow-hidden">
-                        {coverUrl ? (
-                          <img src={coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        {book.coverImage ? (
+                          <SanityImg image={book.coverImage} alt={book.title} fill sizes="(min-width:1280px) 25vw, (min-width:640px) 50vw, 100vw" className="object-cover group-hover:scale-105 transition-transform duration-500" />
                         ) : (
                           <span className="text-4xl opacity-20 font-bold">{book.coverPlaceholder || 'IAD'}</span>
                         )}

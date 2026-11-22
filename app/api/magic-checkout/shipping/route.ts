@@ -23,6 +23,8 @@ interface ShippingRequest {
 interface StoredItem {
   quantity?: unknown;
   weightGrams?: unknown;
+  pages?: number | null;
+  binding?: string | null;
 }
 
 const RESPONSE_HEADERS = { "Cache-Control": "no-store" };
@@ -58,6 +60,8 @@ async function handle(req: Request) {
       ((order.items || []) as StoredItem[]).map((i) => ({
         quantity: Number(i.quantity) || 1,
         weightGrams: i.weightGrams == null ? null : Number(i.weightGrams),
+        pages: i.pages,
+        binding: i.binding,
       })),
       { country: "india" }
     );

@@ -160,6 +160,32 @@ export function getZoneForCountry(country?: string | null): ShippingZone {
 export interface CartItemWithWeight {
   quantity: number;
   weightGrams?: number | null;
+  pages?: number | null;
+  binding?: string | null;
+}
+
+export interface ResolvedBookWeight {
+  weightGrams: number;
+  estimated: boolean;
+}
+
+const UNKNOWN_BOOK_WEIGHT_GRAMS = 500;
+
+/** Use entered weight, then the catalog's page/binding estimate, then a safe temporary default. */
+export function resolveBookWeight(item: Pick<CartItemWithWeight, 'weightGrams' | 'pages' | 'binding'>): ResolvedBookWeight {
+  const enteredWeight = Number(item.weightGrams);
+  if (Number.isFinite(enteredWeight) && enteredWeight > 0) {
+    return { weightGrams: Math.ceil(enteredWeight), estimated: false };
+  }
+
+  const pages = Number(item.pages);
+  if (Number.isFinite(pages) && pages > 0) {
+    const binding = item.binding?.toLowerCase() ?? '';
+    const gramsPerPage = binding.includes('paperback') ? 1.5 : 2;
+    return { weightGrams: Math.ceil(pages * gramsPerPage), estimated: true };
+  }
+
+  return { weightGrams: UNKNOWN_BOOK_WEIGHT_GRAMS, estimated: true };
 }
 
 export interface ShippingOptions {
@@ -169,6 +195,8 @@ export interface ShippingOptions {
 
 export interface ShippingCalc {
   bookWeight: number;
+  /** Number of copies whose weight came from an estimate or temporary default. */
+  estimatedBookCount: number;
   packagingWeight: number;
   totalWeight: number;
   /** Postal freight only, in rupees. null when requiresQuote. */
@@ -200,11 +228,16 @@ export function calculateShipping(
   const isIndia = country === '' || country === 'india';
   const packagingWeight = opts.packagingWeight ?? PACKAGING_WEIGHT_GRAMS;
 
-  const bookWeight = items.reduce((sum, i) => {
-    const w = Number(i.weightGrams) || 0;
-    const q = Number(i.quantity) || 0;
-    return sum + w * q;
-  }, 0);
+  const { bookWeight, estimatedBookCount } = items.reduce(
+    (totals, item) => {
+      const { weightGrams, estimated } = resolveBookWeight(item);
+      const quantity = Number(item.quantity) || 0;
+      totals.bookWeight += weightGrams * quantity;
+      if (estimated) totals.estimatedBookCount += quantity;
+      return totals;
+    },
+    { bookWeight: 0, estimatedBookCount: 0 }
+  );
 
   const totalWeight = bookWeight + packagingWeight;
 
@@ -215,6 +248,7 @@ export function calculateShipping(
     const handlingCharge = requiresQuote ? 0 : HANDLING_CHARGE;
     return {
       bookWeight,
+      estimatedBookCount,
       packagingWeight,
       totalWeight,
       postageCost,
@@ -256,6 +290,7 @@ export function calculateShipping(
   const handlingCharge = requiresQuote ? 0 : INTERNATIONAL_HANDLING_CHARGE;
   return {
     bookWeight,
+    estimatedBookCount,
     packagingWeight,
     totalWeight,
     postageCost,

@@ -36,8 +36,8 @@ export default function AdminSettingsPage() {
             Admin privileges are granted via Firebase custom claims. To grant or revoke admin access, run:
           </p>
           <pre className="bg-[#1A1A1A]/[0.03] border border-[#1A1A1A]/10 p-3 text-[10px] font-mono overflow-x-auto rounded-sm">
-{`node scripts/set-admin.mjs grant user@example.com
-node scripts/set-admin.mjs revoke user@example.com`}
+{`node --env-file=.env.local scripts/set-admin.mjs grant user@example.com
+node --env-file=.env.local scripts/set-admin.mjs revoke user@example.com`}
           </pre>
           <p className="text-[10px] text-[#1A1A1A]/50 mt-3 italic">
             The user must sign out and sign back in for the change to take effect.
