@@ -1,7 +1,7 @@
 // Shared utility for search history, recently viewed books, and recommendation scoring.
 // All state is localStorage-only — existing singular-author entries are read safely.
 
-import type { SanityImage, CategoryRef } from './sanity-types';
+import type { SanityImage, CategoryRef, TagRef } from './sanity-types';
 import { normalizeAuthors, sharesAuthor } from './authors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -15,6 +15,8 @@ export interface RecentlyViewedBook {
   series?: string | null;
   publisher?: string | null;
   categories?: Array<CategoryRef | null> | null;
+  category?: CategoryRef | null;
+  tags?: Array<TagRef | null> | null;
   viewedAt?: number;
 }
 
@@ -30,6 +32,8 @@ export interface ScoredBook {
   publisher?: string | null;
   description?: string | null;
   categories?: Array<CategoryRef | null> | null;
+  category?: CategoryRef | null;
+  tags?: Array<TagRef | null> | null;
   price: number;
   originalPrice?: number | null;
   coverImage?: SanityImage;
@@ -108,6 +112,8 @@ export function addRecentlyViewedBook(book: RecentlyViewedBook): void {
     series: book.series ?? undefined,
     publisher: book.publisher ?? undefined,
     categories: book.categories ?? undefined,
+    category: book.category ?? undefined,
+    tags: book.tags ?? undefined,
     viewedAt: Date.now(),
   };
   const existing = getRecentlyViewedBooks().filter(b => b._id !== stamped._id);
@@ -119,6 +125,14 @@ export function addRecentlyViewedBook(book: RecentlyViewedBook): void {
 
 function getCategoryIds(book: ScoredBook | RecentlyViewedBook): Set<string> {
   const ids = new Set<string>();
+  const primary = book.category;
+  if (primary) {
+    if (primary._id) ids.add(primary._id);
+    if (primary.slug) {
+      const slug = typeof primary.slug === 'string' ? primary.slug : primary.slug?.current;
+      if (slug) ids.add(slug);
+    }
+  }
   for (const cat of book.categories ?? []) {
     if (!cat) continue;
     if (cat._id) ids.add(cat._id);
@@ -147,6 +161,19 @@ function decayWeight(viewedAt: number | undefined, now: number): number {
   if (!viewedAt) return 1;
   const ageDays = Math.max(0, (now - viewedAt) / MS_PER_DAY);
   return Math.max(MIN_WEIGHT, 1 - ageDays * DECAY_PER_DAY);
+}
+
+function getTagIds(book: ScoredBook | RecentlyViewedBook): Set<string> {
+  const ids = new Set<string>();
+  for (const tag of book.tags ?? []) {
+    if (!tag) continue;
+    if (tag._id) ids.add(tag._id);
+    if (tag.slug) {
+      const slug = typeof tag.slug === 'string' ? tag.slug : tag.slug?.current;
+      if (slug) ids.add(slug);
+    }
+  }
+  return ids;
 }
 
 // ─── Recommendation Engine ────────────────────────────────────────────────────
@@ -188,6 +215,11 @@ export function scoreBook(
     const viewedCats = getCategoryIds(viewed);
     for (const catId of viewedCats) {
       if (candidateCats.has(catId)) score += 5 * weight;
+    }
+    // Shared discovery tags are lighter signals than the primary category.
+    const candidateTagIds = getTagIds(candidate);
+    for (const tagId of getTagIds(viewed)) {
+      if (candidateTagIds.has(tagId)) score += 2 * weight;
     }
     // Title keyword overlap with viewed book's title
     const viewedTitleTokens = tokenize(viewed.title);

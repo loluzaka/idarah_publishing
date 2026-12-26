@@ -12,6 +12,8 @@ export interface SearchableBook {
   language?: string | null;
   series?: string | null;
   categories?: Array<{ title?: string | null; slug?: string | null } | null> | null;
+  category?: { title?: string | null; slug?: string | null } | null;
+  tags?: Array<{ title?: string | null; slug?: string | null; tone?: string | null } | null> | null;
   collectionTitles?: string[] | null;
 }
 
@@ -25,6 +27,8 @@ export const FUSE_OPTIONS: IFuseOptions<SearchableBook> = {
     { name: 'authors',            weight: 0.8 },
     { name: 'series',             weight: 0.6 },
     { name: 'categories.title',   weight: 0.5 },
+    { name: 'category.title',     weight: 0.55 },
+    { name: 'tags.title',         weight: 0.45 },
     { name: 'collectionTitles',   weight: 0.4 },
     { name: 'publisher',          weight: 0.4 },
     { name: 'language',           weight: 0.3 },

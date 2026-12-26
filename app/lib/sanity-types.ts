@@ -12,3 +12,10 @@ export interface CategoryRef {
   title?: string;
   slug?: string | { current?: string } | null;
 }
+
+export interface TagRef {
+  _id?: string;
+  title?: string;
+  tone?: 'slate' | 'amber' | 'emerald' | 'blue' | 'violet' | 'rose';
+  slug?: string | { current?: string } | null;
+}

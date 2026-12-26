@@ -36,6 +36,10 @@ const ALL_BOOKS = `*[_type == "book"] {
   publisher,
   description,
   coverImage,
+  "category": category->{_id, title, "slug": slug.current},
+  "tags": tags[]->{_id, title, tone, "slug": slug.current},
+  isNewArrival,
+  isBestseller,
   "categories": categories[]->{_id, title, "slug": slug.current},
   homepageSlides
 }`;

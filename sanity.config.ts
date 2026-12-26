@@ -223,15 +223,40 @@ const bookType = {
     },
     {
       name: 'category',
-      title: 'Category Link',
+      title: 'Primary Category',
       type: 'reference',
       to: [{ type: 'category' }],
+      description: 'The book\'s main niche. Select exactly one.',
+      validation: (Rule: SanityRule) => Rule.required().error('A primary category is required.'),
     },
     {
       name: 'categories',
-      title: 'Categories',
+      title: 'Legacy Categories (Migration)',
       type: 'array',
       of: [{ type: 'reference', to: [{ type: 'category' }] }],
+      description: 'Deprecated. Existing catalogue data remains here until migrated to the single Primary Category field above.',
+      hidden: true,
+    },
+    {
+      name: 'tags',
+      title: 'Tags',
+      type: 'array',
+      of: [{ type: 'reference', to: [{ type: 'tag' }] }],
+      description: 'Secondary discovery labels such as language, age range, award, or format. These do not define the book\'s main niche.',
+    },
+    {
+      name: 'isNewArrival',
+      title: 'New Arrival',
+      type: 'boolean',
+      initialValue: false,
+      description: 'Show this book in the New Arrivals homepage feature.',
+    },
+    {
+      name: 'isBestseller',
+      title: 'Bestseller',
+      type: 'boolean',
+      initialValue: false,
+      description: 'Show this book in Bestseller badges and homepage sections.',
     },
     {
       name: 'coverPlaceholder',
@@ -338,8 +363,8 @@ const categoryType = {
   type: 'document',
   icon: TagIcon,
   fields: [
-    { name: 'title', title: 'Category Title', type: 'string' },
-    { name: 'slug', title: 'Slug Identifier', type: 'slug', options: { source: 'title' } },
+    { name: 'title', title: 'Category Title', type: 'string', validation: (Rule: SanityRule) => Rule.required() },
+    { name: 'slug', title: 'Slug Identifier', type: 'slug', options: { source: 'title' }, validation: (Rule: SanityRule) => Rule.required() },
     {
       name: 'bannerImage',
       title: 'Theme Banner Image',
@@ -348,6 +373,44 @@ const categoryType = {
       description: 'Wide banner shown in the Catalogue page slideshow for this theme. Recommended: 1920 × 700 px (aspect ratio ~2.74:1).',
     },
   ]
+}
+
+// ==========================================================================
+// 3b. Tag Schema Definition — reusable secondary discovery labels
+// ==========================================================================
+const tagType = {
+  name: 'tag',
+  title: 'Book Tags',
+  type: 'document',
+  icon: TagIcon,
+  fields: [
+    { name: 'title', title: 'Tag Title', type: 'string', validation: (Rule: SanityRule) => Rule.required() },
+    {
+      name: 'slug',
+      title: 'Tag Slug',
+      type: 'slug',
+      options: { source: 'title', maxLength: 96 },
+      validation: (Rule: SanityRule) => Rule.required(),
+    },
+    {
+      name: 'tone',
+      title: 'Badge Tone',
+      type: 'string',
+      initialValue: 'slate',
+      options: {
+        list: [
+          { title: 'Neutral Slate', value: 'slate' },
+          { title: 'Warm Amber', value: 'amber' },
+          { title: 'Success Green', value: 'emerald' },
+          { title: 'Information Blue', value: 'blue' },
+          { title: 'Feature Violet', value: 'violet' },
+          { title: 'Urgent Rose', value: 'rose' },
+        ],
+        layout: 'radio',
+      },
+      validation: (Rule: SanityRule) => Rule.required(),
+    },
+  ],
 }
 
 // ==========================================================================
@@ -680,6 +743,6 @@ export default defineConfig({
   ],
 
   schema: {
-    types: [authorType, bookType, categoryType, collectionType, articleType, bundleType, orderType],
+    types: [authorType, bookType, categoryType, tagType, collectionType, articleType, bundleType, orderType],
   },
 })

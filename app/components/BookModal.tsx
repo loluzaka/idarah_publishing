@@ -15,10 +15,19 @@ import { useUserProfile } from '@/app/hooks/useUserProfile';
 import { customerPrice } from '@/app/lib/pricing';
 import { stackedAuthors, stackedShortAuthors } from '@/app/lib/authors';
 import ZoomableImage from '@/app/components/ZoomableImage';
+import { Share2, Check } from 'lucide-react';
 
 interface Category {
+  _id?: string;
   title: string;
   slug: { current: string };
+}
+
+interface Tag {
+  _id?: string;
+  title: string;
+  tone?: 'slate' | 'amber' | 'emerald' | 'blue' | 'violet' | 'rose';
+  slug?: { current?: string };
 }
 
 interface BookDetail {
@@ -37,7 +46,9 @@ interface BookDetail {
   description?: string;
   coverImage?: SanityImage;
   coverPlaceholder?: string;
+  category?: Category;
   categories?: Category[];
+  tags?: Tag[];
   contentsImages?: SanityImage[];
   previewImages?: SanityImage[];
   isSet?: boolean;
@@ -101,6 +112,17 @@ function StockPill({ stock }: { stock: number | undefined }) {
   );
 }
 
+function tagToneClass(tone?: Tag['tone']): string {
+  switch (tone) {
+    case 'amber': return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'emerald': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    case 'blue': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'violet': return 'bg-violet-50 text-violet-800 border-violet-200';
+    case 'rose': return 'bg-rose-50 text-rose-800 border-rose-200';
+    default: return 'bg-slate-50 text-slate-700 border-slate-200';
+  }
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function BookModal({ bookId, onClose, onAddToCart }: BookModalProps) {
@@ -130,6 +152,7 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
   }, []);
   const [activePreviewIndex, setActivePreviewIndex] = React.useState<number>(0);
   const [activeViewportImageUrl, setActiveViewportImageUrl] = React.useState<string | null>(null);
+  const [shareFeedback, setShareFeedback] = React.useState(false);
 
   // Wishlist
   const [wishlisted, setWishlisted] = React.useState(false);
@@ -162,6 +185,29 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
     }
   };
 
+  const shareBook = async () => {
+    if (!book) return;
+    const url = `${window.location.origin}/books?book=${encodeURIComponent(book._id)}`;
+    const shareData = { title: book.title, text: `View ${book.title}`, url };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareFeedback(true);
+      window.setTimeout(() => setShareFeedback(false), 1800);
+    } catch {
+      setShareFeedback(false);
+    }
+  };
+
   // ── Fetch book + related + wishlist + reviews ────────────────────────────
   React.useEffect(() => {
     if (!bookId) return;
@@ -189,7 +235,9 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
           publisher,
           "authors": authors[]->name,
           "authorIds": authors[]._ref,
+          "category": category->{_id, title, "slug": slug.current},
           "categories": categories[]->{title, slug},
+          "tags": tags[]->{_id, title, tone, "slug": slug.current},
           "contentsImages": contentsImages[],
           "previewImages": previewImages[],
           year, binding, pages
@@ -205,6 +253,8 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
             series: data.series,
             publisher: data.publisher,
             categories: data.categories,
+            category: data.category,
+            tags: data.tags,
           });
 
           // Cover image
@@ -219,10 +269,14 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
             }
           }
 
-          // Related books: share any contributor OR have overlapping categories.
+          // Related books: share a contributor, primary category, or discovery tag.
           const catSlugs = (data.categories ?? []).map((c) => c?.slug?.current ?? '').filter(Boolean);
+          const primaryCategoryId = data.category?._id ?? '';
+          const tagIds = (data.tags ?? []).map((tag) => tag._id).filter((id): id is string => !!id);
           const relatedQuery = `*[_type == "book" && _id != $bookId && (
             count(authors[_ref in $authorIds]) > 0 ||
+            category._ref == $primaryCategoryId ||
+            count(tags[]._ref[@ in $tagIds]) > 0 ||
             count(categories[]->slug.current[@ in $catSlugs]) > 0
           )][0...4]{
             _id, title,
@@ -235,6 +289,8 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
             bookId,
             authorIds: data.authorIds ?? [],
             catSlugs,
+            primaryCategoryId,
+            tagIds,
           }).catch(() => []);
           setRelatedBooks(related ?? []);
 
@@ -637,6 +693,15 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
               </div>
 
               <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void shareBook()}
+                  aria-label={`Share ${book.title}`}
+                  title={shareFeedback ? 'Link copied' : 'Share book'}
+                  className="inline-flex h-8 w-8 items-center justify-center border border-[#1A1A1A]/20 text-[#1A1A1A]/50 hover:border-[#7D5A34] hover:text-[#7D5A34] transition-colors rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7D5A34]"
+                >
+                  {shareFeedback ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+                </button>
                 {/* Wishlist heart */}
                 <button
                   onClick={handleWishlistToggle}
@@ -665,6 +730,19 @@ export default function BookModal({ bookId, onClose, onAddToCart }: BookModalPro
               <div className="flex flex-wrap gap-1.5 mb-6">
                 {book.categories.map((cat, idx) => (
                   <span key={idx} className="font-sans text-[9px] uppercase tracking-wider bg-[#1A1A1A]/5 border border-[#1A1A1A]/5 text-[#1A1A1A]/70 px-2.5 py-1 rounded-sm">{cat.title}</span>
+                ))}
+              </div>
+            )}
+
+            {book.tags && book.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-6">
+                {book.tags.map((tag) => (
+                  <span
+                    key={tag._id ?? String(tag.slug?.current ?? tag.title)}
+                    className={`font-sans text-[9px] uppercase tracking-wider border px-2.5 py-1 rounded-sm ${tagToneClass(tag.tone)}`}
+                  >
+                    {tag.title}
+                  </span>
                 ))}
               </div>
             )}

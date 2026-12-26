@@ -16,6 +16,8 @@ export interface CoverflowSourceBook {
   originalPrice?: number;
   coverImage?: SanityImage;
   categories?: CategoryRef[];
+  isNewArrival?: boolean;
+  isBestseller?: boolean;
   isSet?: boolean;
   /** Hand-picked slider position set in Studio (1 = first). */
   featuredOrder?: number | null;
@@ -30,6 +32,8 @@ const slugOf = (c: CategoryRef): string => (typeof c?.slug === 'string' ? c.slug
  */
 function rank(b: CoverflowSourceBook): number {
   if (typeof b.featuredOrder === 'number') return -1;
+  if (b.isNewArrival) return 0;
+  if (b.isBestseller) return 1;
   const slugs = (b.categories ?? []).map(slugOf);
   return slugs.includes('new-arrivals') ? 0 : slugs.includes('bestsellers') ? 1 : 2;
 }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { client, urlFor } from '@/app/sanityClient';
-import type { SanityImage } from '@/app/lib/sanity-types';
+import type { SanityImage, CategoryRef, TagRef } from '@/app/lib/sanity-types';
 
 const BookModal = dynamic(() => import('@/app/components/BookModal'), { ssr: false });
 import { writeCart } from '@/app/lib/cart';
@@ -28,6 +28,8 @@ interface CollectionBook {
   stock?: number;
   coverImage?: SanityImage;
   coverPlaceholder?: string;
+  category?: CategoryRef;
+  tags?: TagRef[];
 }
 
 interface Collection {
@@ -38,6 +40,17 @@ interface Collection {
   bannerImage?: SanityImage;
   displayStyle?: string;
   books: CollectionBook[];
+}
+
+function tagToneClass(tone?: TagRef['tone']): string {
+  switch (tone) {
+    case 'amber': return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'emerald': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    case 'blue': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'violet': return 'bg-violet-50 text-violet-800 border-violet-200';
+    case 'rose': return 'bg-rose-50 text-rose-800 border-rose-200';
+    default: return 'bg-slate-50 text-slate-700 border-slate-200';
+  }
 }
 
 export default function CollectionClient({ slug }: { slug: string }) {
@@ -69,6 +82,8 @@ export default function CollectionClient({ slug }: { slug: string }) {
               _id, title,
               "authors": authors[]->name,
               "authorShorts": authors[]->shortName,
+              "category": category->{_id, title, "slug": slug.current},
+              "tags": tags[]->{_id, title, tone, "slug": slug.current},
               series, language,
               price, originalPrice, stock, coverImage, coverPlaceholder
             }
@@ -184,6 +199,21 @@ export default function CollectionClient({ slug }: { slug: string }) {
                       <h4 className="text-base font-bold leading-snug group-hover:text-[#7D5A34] transition-colors">{book.title}</h4>
                       <p className="font-sans text-[11px] text-[#1A1A1A]/55 mt-1 whitespace-pre-line leading-snug line-clamp-2">{stackedShortAuthors(book.authors, book.authorShorts, 'Unknown Author')}</p>
                       {book.language && <p className="font-sans text-[8px] text-[#1A1A1A]/40 mt-0.5 uppercase tracking-wider">{book.language}</p>}
+                      {book.category?.title && (
+                        <p className="font-sans text-[8px] text-[#7D5A34]/70 mt-1 uppercase tracking-wider">{book.category.title}</p>
+                      )}
+                      {book.tags && book.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {book.tags.slice(0, 2).map((tag) => (
+                            <span
+                              key={tag._id ?? String(tag.slug ?? tag.title)}
+                              className={`font-sans text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${tagToneClass(tag.tone)}`}
+                            >
+                              {tag.title}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </button>
 
                     <div className="border-t border-[#1A1A1A]/10 pt-3 mt-4 flex items-center justify-between">

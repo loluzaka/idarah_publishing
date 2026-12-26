@@ -30,8 +30,9 @@ const BOOK_QUERY = `*[_type == "book" && _id == $id][0]{
   publisher, year, language, stock, coverPlaceholder, coverImage,
   isSet, volumes[]{ _key, volumeNumber, title, pages, description },
   "authors": authors[]->name,
-  "category": category->{title},
-  "categories": categories[]->{title, "slug": slug.current}
+  "category": category->{_id, title, "slug": slug.current},
+  "categories": categories[]->{title, "slug": slug.current},
+  "tags": tags[]->{_id, title, tone, "slug": slug.current}
 }`;
 
 // Journal articles that feature this book — an internal-link pipeline in the
@@ -57,7 +58,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const authors = (book.authors ?? []).filter(Boolean);
   const byline = authors.length ? ` by ${authors.join(', ')}` : '';
-  const cats = (book.categories ?? []).map((c) => c.title).filter(Boolean);
+  const cats = (book.category?.title
+    ? [book.category.title]
+    : (book.categories ?? []).map((c) => c.title).filter(Boolean));
   const description = book.description?.trim()
     ? trim(book.description.replace(/\s+/g, ' ').trim(), 158)
     : `Buy ${book.title}${byline} online from Idara Adabiyat Delhi (Idarah Books) for ₹${book.price}. Shipped across India and worldwide.`;

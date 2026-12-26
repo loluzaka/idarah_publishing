@@ -12,10 +12,11 @@ import { CartItem, writeCart, clearCart as clearCartStorage } from '../lib/cart'
 import { useCart } from '../hooks/useCart';
 import { stackedAuthors, stackedShortAuthors } from '../lib/authors';
 import { buildFuseIndex, fuseSearch, SearchableBook } from '../lib/search';
-import { Library, Search, ClipboardList } from 'lucide-react';
+import { Library, Search, ClipboardList, Share2, Check, Download, LoaderCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { customerPrice } from '../lib/pricing';
-import type { SanityImage, CategoryRef } from '../lib/sanity-types';
+import type { SanityImage, CategoryRef, TagRef } from '../lib/sanity-types';
 import { isPurchasable } from '../lib/stock';
 import { CoverflowCarousel } from '@/components/ui/coverflow-carousel';
 import SanityImg from '../components/SanityImage';
@@ -44,7 +45,11 @@ interface Book {
   price: number;
   originalPrice?: number;
   stock?: number;
+  category?: CategoryRef;
   categories?: CategoryRef[];
+  tags?: TagRef[];
+  isNewArrival?: boolean;
+  isBestseller?: boolean;
   coverPlaceholder?: string;
   coverImage?: SanityImage;
 }
@@ -66,6 +71,17 @@ function themeAnchorId(slug: string) {
   return `theme-${slug}`;
 }
 
+function tagToneClass(tone?: TagRef['tone']): string {
+  switch (tone) {
+    case 'amber': return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'emerald': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    case 'blue': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'violet': return 'bg-violet-50 text-violet-800 border-violet-200';
+    case 'rose': return 'bg-rose-50 text-rose-800 border-rose-200';
+    default: return 'bg-slate-50 text-slate-700 border-slate-200';
+  }
+}
+
 export default function BooksPage() {
   const router = useRouter();
   const { discountRate } = useUserProfile();
@@ -81,6 +97,11 @@ export default function BooksPage() {
     () => new URLSearchParams(window.location.search).get('q') ?? '',
     () => ''
   );
+  const urlBookId = useSyncExternalStore(
+    subscribeUrl,
+    () => new URLSearchParams(window.location.search).get('book') ?? '',
+    () => ''
+  );
   const [typedQuery, setSearchQuery] = useState<string | null>(null);
   const searchQuery = typedQuery ?? urlQuery;
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -91,6 +112,8 @@ export default function BooksPage() {
 
   const [loading, setLoading] = useState(true);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
 
@@ -110,9 +133,10 @@ export default function BooksPage() {
   const syncURL = useCallback(() => {
     const p = new URLSearchParams();
     if (searchQuery.trim()) p.set('q', searchQuery.trim());
+    if (urlBookId) p.set('book', urlBookId);
     const qs = p.toString();
     router.replace(qs ? `/books?${qs}` : '/books', { scroll: false });
-  }, [searchQuery, router]);
+  }, [searchQuery, urlBookId, router]);
 
   useEffect(() => {
     const t = setTimeout(syncURL, 300);
@@ -149,6 +173,10 @@ export default function BooksPage() {
             coverImage,
             "authors": authors[]->name,
             "authorShorts": authors[]->shortName,
+            "category": category->{_id, title, "slug": slug.current},
+            "tags": tags[]->{_id, title, tone, "slug": slug.current},
+            isNewArrival,
+            isBestseller,
             "categories": categories[]->{_id, title, "slug": slug.current}
           }`),
           client.fetch(`*[_type == "collection" && enabled == true]{
@@ -206,6 +234,17 @@ export default function BooksPage() {
     const searchable: SearchableBook[] = books.map(b => ({
       ...b,
       collectionTitles: bookCollectionMap.get(b._id) ?? [],
+      category: b.category ? {
+        title: b.category.title ?? '',
+        slug: typeof b.category.slug === 'string'
+          ? b.category.slug
+          : b.category.slug?.current ?? '',
+      } : undefined,
+      tags: (b.tags ?? []).map((tag) => ({
+        title: tag?.title ?? '',
+        slug: typeof tag?.slug === 'string' ? tag.slug : tag?.slug?.current ?? '',
+        tone: tag?.tone,
+      })),
       categories: (b.categories ?? []).map((c) => ({
         title: c?.title ?? '',
         slug: typeof c?.slug === 'string' ? c.slug : c?.slug?.current ?? '',
@@ -224,6 +263,8 @@ export default function BooksPage() {
       // Skip meta categories used for badging in book cards
       if (slug === 'new-arrivals' || slug === 'bestsellers') continue;
       const themeBooks = books.filter(b =>
+        b.category?._id === cat._id ||
+        b.category && typeof b.category.slug === 'object' && b.category.slug?.current === slug ||
         b.categories?.some((c) => c?.slug === slug || c?._id === cat._id)
       );
       if (themeBooks.length === 0) continue;
@@ -245,8 +286,25 @@ export default function BooksPage() {
 
   const isSearching = searchQuery.trim() !== '';
 
+  useEffect(() => {
+    if (loading || !urlBookId) return;
+    const timeout = window.setTimeout(() => {
+      const card = Array.from(document.querySelectorAll<HTMLElement>('[data-book-id]'))
+        .find((element) => element.dataset.bookId === urlBookId);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('ring-2', 'ring-[#7D5A34]', 'ring-offset-4');
+      window.setTimeout(() => {
+        card.classList.remove('ring-2', 'ring-[#7D5A34]', 'ring-offset-4');
+      }, 3000);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [urlBookId, loading, isSearching, searchQuery, themes, searchResults]);
+
   const featuredBooks = useMemo(
-    () => books.filter(b => b.categories?.some((c) => c?.slug === 'new-arrivals')),
+    () => books.filter(b =>
+      b.isNewArrival || b.categories?.some((c) => c?.slug === 'new-arrivals')
+    ),
     [books]
   );
 
@@ -306,6 +364,51 @@ export default function BooksPage() {
     searchInputRef.current?.focus();
   };
 
+  const downloadCataloguePdf = async () => {
+    if (pdfLoading) return;
+    setPdfLoading(true);
+    try {
+      const response = await fetch('/api/catalogue/pdf', { cache: 'no-store' });
+      if (!response.ok) throw new Error('PDF request failed');
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'idarah-catalogue.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Catalogue PDF download failed:', error);
+      toast.error('Could not download the catalogue PDF. Please try again.');
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const shareBook = async (book: Book) => {
+    const url = `${window.location.origin}/books?book=${encodeURIComponent(book._id)}`;
+    const shareData = { title: book.title, text: `View ${book.title}`, url };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareFeedback(book._id);
+      window.setTimeout(() => setShareFeedback((current) => current === book._id ? null : current), 1800);
+    } catch {
+      setShareFeedback(null);
+    }
+  };
+
   const renderPricing = (book: Book) => {
     const priced = customerPrice(book.price, book.originalPrice, discountRate);
     return (
@@ -321,7 +424,11 @@ export default function BooksPage() {
   const renderBookCard = (book: Book) => {
     const canBuy = isPurchasable(book.stock);
     return (
-      <div key={book._id} className="group flex flex-col justify-between border border-[#1A1A1A]/5 p-4 bg-[#1A1A1A]/[0.01] hover:bg-white hover:shadow-sm transition-all duration-300 relative animate-fade-in">
+      <div
+        key={book._id}
+        data-book-id={book._id}
+        className="group scroll-mt-28 flex flex-col justify-between border border-[#1A1A1A]/5 p-4 bg-[#1A1A1A]/[0.01] hover:bg-white hover:shadow-sm transition-all duration-300 relative animate-fade-in"
+      >
         <button onClick={() => setSelectedBookId(book._id)} className="cursor-pointer text-left block flex-grow w-full bg-transparent">
           <div className="aspect-[3/4] bg-[#1A1A1A]/5 border border-[#1A1A1A]/10 w-full mb-4 flex items-center justify-center relative overflow-hidden">
             {book.coverImage ? (
@@ -329,8 +436,11 @@ export default function BooksPage() {
             ) : (
               <span className="text-4xl opacity-20 font-bold">{book.coverPlaceholder || 'IAD'}</span>
             )}
-            {book.categories?.some((c) => c?.slug === 'new-arrivals') && (
+            {(book.isNewArrival || book.categories?.some((c) => c?.slug === 'new-arrivals')) && (
               <span className="absolute top-2 left-2 font-sans text-[8px] font-bold uppercase tracking-wider bg-white/95 text-[#7D5A34] border border-[#7D5A34]/20 px-1.5 py-0.5 rounded shadow-xs">New</span>
+            )}
+            {(book.isBestseller || book.categories?.some((c) => c?.slug === 'bestsellers')) && (
+              <span className="absolute top-2 right-2 font-sans text-[8px] font-bold uppercase tracking-wider bg-[#1A1A1A]/95 text-white px-1.5 py-0.5 rounded shadow-xs">Bestseller</span>
             )}
             {book.isSet && (book.volumeCount ?? 0) > 1 && (
               <span className="absolute bottom-2 left-2 font-sans text-[8px] font-bold uppercase tracking-wider bg-[#7D5A34] text-white px-1.5 py-0.5 rounded shadow-xs">
@@ -341,16 +451,45 @@ export default function BooksPage() {
           <h4 className="text-base font-bold leading-snug group-hover:text-[#7D5A34] transition-colors">{book.title}</h4>
           <p className="font-sans text-[11px] text-[#1A1A1A]/55 mt-1 whitespace-pre-line leading-snug line-clamp-2">{stackedShortAuthors(book.authors, book.authorShorts, 'Unknown Author')}</p>
           {book.language && <p className="font-sans text-[8px] text-[#1A1A1A]/40 mt-0.5 uppercase tracking-wider">{book.language}</p>}
+          {book.category?.title && (
+            <p className="font-sans text-[8px] text-[#7D5A34]/70 mt-1 uppercase tracking-wider">{book.category.title}</p>
+          )}
+          {book.tags && book.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {book.tags.slice(0, 2).map((tag) => (
+                <span
+                  key={tag._id ?? String(tag.slug ?? tag.title)}
+                  className={`font-sans text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${tagToneClass(tag.tone)}`}
+                >
+                  {tag.title}
+                </span>
+              ))}
+              {book.tags.length > 2 && (
+                <span className="font-sans text-[8px] text-[#1A1A1A]/50 px-1 py-0.5">+{book.tags.length - 2}</span>
+              )}
+            </div>
+          )}
         </button>
         <div className="border-t border-[#1A1A1A]/10 pt-3 mt-4 flex items-center justify-between">
           {renderPricing(book)}
-          <button
-            onClick={() => canBuy && addToCart(book)}
-            disabled={!canBuy}
-            className="font-sans text-[11px] font-bold uppercase tracking-widest border border-[#1A1A1A] px-3 py-1.5 hover:bg-[#1A1A1A] hover:text-[#FBFBFA] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {canBuy ? 'Add to Cart' : 'Sold Out'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void shareBook(book)}
+              aria-label={`Share ${book.title}`}
+              title={shareFeedback === book._id ? 'Link copied' : 'Share book'}
+              className="inline-flex h-8 w-8 items-center justify-center border border-[#1A1A1A]/20 text-[#1A1A1A]/60 hover:border-[#7D5A34] hover:text-[#7D5A34] transition-colors rounded-sm"
+            >
+              {shareFeedback === book._id ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              onClick={() => canBuy && addToCart(book)}
+              disabled={!canBuy}
+              className="font-sans text-[11px] font-bold uppercase tracking-widest border border-[#1A1A1A] px-3 py-1.5 hover:bg-[#1A1A1A] hover:text-[#FBFBFA] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {canBuy ? 'Add to Cart' : 'Sold Out'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -377,10 +516,17 @@ export default function BooksPage() {
                 </p>
               </div>
               <button
-                onClick={() => window.open('/idarah-catalog-2026.pdf', '_blank')}
-                className="font-sans text-[10px] font-bold uppercase tracking-wider border border-[#7D5A34] text-[#7D5A34] hover:bg-[#7D5A34] hover:text-[#FBFBFA] px-3 py-2 transition-all hidden sm:block"
+                type="button"
+                onClick={() => void downloadCataloguePdf()}
+                disabled={pdfLoading}
+                className="inline-flex items-center justify-center gap-2 font-sans text-[10px] font-bold uppercase tracking-wider border border-[#7D5A34] text-[#7D5A34] hover:bg-[#7D5A34] hover:text-[#FBFBFA] px-3 py-2 transition-all disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Catalogue PDF
+                {pdfLoading ? (
+                  <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                {pdfLoading ? 'Generating PDF' : 'Download PDF'}
               </button>
             </div>
 

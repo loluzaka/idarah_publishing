@@ -23,10 +23,22 @@ export interface BookDetail {
   stock?: number;
   isSet?: boolean;
   volumes?: { _key?: string; volumeNumber?: number; title?: string; pages?: number; description?: string }[] | null;
-  category?: { title: string } | null;
+  category?: { _id?: string; title: string; slug?: string } | null;
   categories?: { title: string; slug?: string }[] | null;
+  tags?: { _id?: string; title: string; tone?: 'slate' | 'amber' | 'emerald' | 'blue' | 'violet' | 'rose'; slug?: string }[] | null;
   coverPlaceholder?: string;
   coverImage?: SanityImage;
+}
+
+function tagToneClass(tone?: 'slate' | 'amber' | 'emerald' | 'blue' | 'violet' | 'rose'): string {
+  switch (tone) {
+    case 'amber': return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'emerald': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    case 'blue': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'violet': return 'bg-violet-50 text-violet-800 border-violet-200';
+    case 'rose': return 'bg-rose-50 text-rose-800 border-rose-200';
+    default: return 'bg-slate-50 text-slate-700 border-slate-200';
+  }
 }
 
 // Interactive half of /books/[id]. The page itself is a server component (so the
@@ -64,10 +76,22 @@ export default function BookDetailClient({ book }: { book: BookDetail }) {
           
           {/* LEFT: BOOK ART IMAGE PANEL */}
           <div className="w-full md:w-[35%] bg-[#1A1A1A]/5 border border-[#1A1A1A]/10 aspect-[3/4] flex items-center justify-center relative overflow-hidden flex-shrink-0">
-            {(book.categories?.[0]?.title ?? book.category?.title) && (
+            {(book.category?.title ?? book.categories?.[0]?.title) && (
               <span className="absolute top-3 left-3 z-10 font-sans text-[9px] font-bold uppercase bg-[#7D5A34]/10 text-[#7D5A34] px-2 py-0.5 tracking-wider">
-                {book.categories?.[0]?.title ?? book.category?.title}
+                {book.category?.title ?? book.categories?.[0]?.title}
               </span>
+            )}
+            {book.tags && book.tags.length > 0 && (
+              <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap gap-1">
+                {book.tags.map((tag) => (
+                  <span
+                    key={tag._id ?? String(tag.slug ?? tag.title)}
+                    className={`font-sans text-[8px] font-bold uppercase tracking-wider border px-1.5 py-0.5 rounded ${tagToneClass(tag.tone)}`}
+                  >
+                    {tag.title}
+                  </span>
+                ))}
+              </div>
             )}
             {book.coverImage ? (
               // LCP element of the page: preloaded, sized to the 35% column.
