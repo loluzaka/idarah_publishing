@@ -21,9 +21,14 @@ test('estimates weight from page count and binding', () => {
 });
 
 test('uses the temporary default for books without weight metadata', () => {
+  const singleBook = calculateShipping([{ quantity: 1 }]);
+  assert.equal(singleBook.bookWeight, 500);
+  assert.equal(singleBook.totalWeight, 550);
+  assert.equal(singleBook.cost, 70);
+
   const shipping = calculateShipping([{ quantity: 3 }]);
   assert.equal(shipping.bookWeight, 1500);
-  assert.equal(shipping.totalWeight, 1650);
+  assert.equal(shipping.totalWeight, 1550);
   assert.equal(shipping.cost, 85);
   assert.equal(shipping.estimatedBookCount, 3);
 });
@@ -33,7 +38,7 @@ test('adds all item weights before selecting a domestic shipping tier', () => {
     { quantity: 1, weightGrams: 100 },
     { quantity: 2, weightGrams: 100 },
   ]);
-  assert.equal(shipping.totalWeight, 450);
+  assert.equal(shipping.totalWeight, 350);
   assert.equal(shipping.cost, 50);
   assert.equal(shipping.estimatedBookCount, 0);
 });

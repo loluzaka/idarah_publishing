@@ -78,13 +78,8 @@ export async function markOrderPaid(
   payment: { razorpayOrderId: string; razorpayPaymentId: string; amountPaise?: number }
 ): Promise<"updated" | "already-paid" | "not-found"> {
   const ref = getAdminDb().collection("orders").doc(orderDocId);
-  const snap = await ref.get();
-  if (!snap.exists) return "not-found";
-  const order = snap.data() as Record<string, unknown> & { status?: string; checkoutType?: string; customerName?: string; customerPhone?: string; customerEmail?: string };
-  if (order.status !== "pending_payment") return "already-paid";
-
   const now = new Date();
-  const update: Record<string, unknown> = {
+  const coreUpdate: Record<string, unknown> = {
     status: "paid",
     paidAt: now,
     updatedAt: now,
@@ -94,7 +89,28 @@ export async function markOrderPaid(
     "payment.razorpay_payment_id": payment.razorpayPaymentId,
     "payment.paidAt": now,
   };
-  if (payment.amountPaise != null) update["payment.amount"] = payment.amountPaise;
+  if (payment.amountPaise != null) coreUpdate["payment.amount"] = payment.amountPaise;
+
+  const result = await getAdminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return "not-found" as const;
+    const order = snap.data() as Record<string, unknown> & { status?: string };
+    if (order.status !== "pending_payment") return "already-paid" as const;
+    tx.update(ref, coreUpdate);
+    return "updated" as const;
+  });
+
+  if (result !== "updated") return result;
+
+  const snap = await ref.get();
+  const order = snap.data() as Record<string, unknown> & {
+    checkoutType?: string;
+    customerName?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+  };
+  if (!snap.exists) return "not-found";
+  const update: Record<string, unknown> = {};
 
   if (order.checkoutType === "magic") {
     try {

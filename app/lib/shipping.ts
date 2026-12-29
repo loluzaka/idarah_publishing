@@ -15,7 +15,7 @@ export interface ShippingRate {
 }
 
 // Configurable packaging weight added to the sum of book weights.
-export const PACKAGING_WEIGHT_GRAMS = 150;
+export const PACKAGING_WEIGHT_GRAMS = 50;
 
 // Flat handling & packaging fee (₹) on top of postal freight.
 export const HANDLING_CHARGE = 20;

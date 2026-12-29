@@ -245,6 +245,12 @@ const bookType = {
       description: 'Secondary discovery labels such as language, age range, award, or format. These do not define the book\'s main niche.',
     },
     {
+      name: 'catalogueRef',
+      title: 'Catalogue Ref / Code',
+      type: 'string',
+      description: 'Optional code from data/catalogue.json. When present, it resolves a document-entry title to this Sanity book automatically.',
+    },
+    {
       name: 'isNewArrival',
       title: 'New Arrival',
       type: 'boolean',

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface RazorpaySuccess {
   razorpay_order_id: string;
@@ -126,6 +126,45 @@ export default function PayButton({
   // no orphaned pending_payment orders are left behind.
   const pendingOrderId = useRef<string | null>(null);
 
+  useEffect(() => {
+    if (!idToken) return;
+    try {
+      const raw = window.localStorage.getItem("iad_pending_razorpay_order");
+      if (!raw) return;
+      const pending = JSON.parse(raw) as { orderId?: string; displayOrderId?: string };
+      if (!pending.orderId) return;
+      pendingOrderId.current = pending.orderId;
+
+      let stopped = false;
+      const poll = async () => {
+        if (stopped) return;
+        try {
+          const res = await fetch(`/api/payments/status?orderId=${encodeURIComponent(pending.orderId!)}`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.status === "paid") {
+              window.localStorage.removeItem("iad_pending_razorpay_order");
+              onPaid?.(pending.displayOrderId || pending.orderId!);
+              stopped = true;
+            }
+          }
+        } catch (err) {
+          console.warn("[PayButton] could not reconcile pending payment:", err);
+        }
+      };
+      void poll();
+      const timer = window.setInterval(poll, 3000);
+      return () => {
+        stopped = true;
+        window.clearInterval(timer);
+      };
+    } catch (err) {
+      console.warn("[PayButton] invalid pending payment state:", err);
+    }
+  }, [idToken, onPaid]);
+
   function fail(msg: string) {
     setError(msg);
     onError?.(msg);
@@ -173,6 +212,10 @@ export default function PayButton({
 
       // 2. Load the right Razorpay script. If Magic's won't load, fall back now.
       pendingOrderId.current = orderId;
+      window.localStorage.setItem(
+        "iad_pending_razorpay_order",
+        JSON.stringify({ orderId, displayOrderId, razorpayOrderId })
+      );
       const isMagic = checkoutType === "magic";
       if (isMagic) {
         try {
@@ -210,23 +253,29 @@ export default function PayButton({
         theme: { color: "#1A1A1A" }, // match your scholarly palette
         handler: async (response: RazorpaySuccess) => {
           // 4. Verify the signature server-side and mark the order Paid.
-          const v = await fetch("/api/payments/verify", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${idToken}`,
-            },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              orderId,
-            }),
-          });
-          if (v.ok) {
-            onPaid?.(displayOrderId ?? orderId);
-          } else {
-            fail("Verification failed. If money was debited, the webhook will confirm it shortly.");
+          try {
+            const v = await fetch("/api/payments/verify", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                orderId,
+              }),
+            });
+            if (v.ok) {
+              window.localStorage.removeItem("iad_pending_razorpay_order");
+              onPaid?.(displayOrderId ?? orderId);
+            } else {
+              fail("Verification failed. If money was debited, the webhook will confirm it shortly.");
+            }
+          } catch (err) {
+            console.warn("[PayButton] verification request failed; awaiting reconciliation:", err);
+            fail("Verification request interrupted. If money was debited, the order will be confirmed automatically.");
           }
         },
       });

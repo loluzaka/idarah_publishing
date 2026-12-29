@@ -515,19 +515,28 @@ export default function BooksPage() {
                   Explore the complete collection of books published by Idarah-i Adabiyat-i Delli
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void downloadCataloguePdf()}
-                disabled={pdfLoading}
-                className="inline-flex items-center justify-center gap-2 font-sans text-[10px] font-bold uppercase tracking-wider border border-[#7D5A34] text-[#7D5A34] hover:bg-[#7D5A34] hover:text-[#FBFBFA] px-3 py-2 transition-all disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {pdfLoading ? (
-                  <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                {pdfLoading ? 'Generating PDF' : 'Download PDF'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="/catalogue"
+                  className="inline-flex items-center justify-center gap-2 font-sans text-[10px] font-bold uppercase tracking-wider border border-[#1A1A1A]/20 px-3 py-2 hover:border-[#7D5A34] hover:text-[#7D5A34] transition-all"
+                >
+                  <Library className="w-3.5 h-3.5" />
+                  Catalogue Index
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void downloadCataloguePdf()}
+                  disabled={pdfLoading}
+                  className="inline-flex items-center justify-center gap-2 font-sans text-[10px] font-bold uppercase tracking-wider border border-[#7D5A34] text-[#7D5A34] hover:bg-[#7D5A34] hover:text-[#FBFBFA] px-3 py-2 transition-all disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {pdfLoading ? (
+                    <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  {pdfLoading ? 'Generating PDF' : 'Download PDF'}
+                </button>
+              </div>
             </div>
 
             {/* Search — kept as the primary discovery tool */}
