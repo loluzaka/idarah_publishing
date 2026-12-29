@@ -8,6 +8,7 @@ import {
   type CatalogueCategoryGroup,
 } from '@/app/lib/catalogue-index';
 import { BookOpen, Clock3, Search } from 'lucide-react';
+import CategoryTabBar, { type CategoryTab } from '@/app/components/CategoryTabBar';
 
 export const revalidate = 300;
 
@@ -52,9 +53,19 @@ export default async function CatalogueIndexPage() {
     (total, group) => total + group.entries.length,
     0
   );
+  const categoryTabs: CategoryTab[] = groups.map((group) => ({
+    id: normalizeAnchor(group.title),
+    title: group.title,
+    count: group.entries.length,
+    anchor: normalizeAnchor(group.title),
+  }));
 
   return (
-    <main className="min-h-screen bg-[#FBFBFA] text-[#1A1A1A] font-serif">
+    <main id="catalogue-top" className="min-h-screen bg-[#FBFBFA] text-[#1A1A1A] font-serif scroll-mt-[168px] lg:scroll-mt-[208px]">
+      <CategoryTabBar
+        categories={categoryTabs}
+        topAnchorId="catalogue-top"
+      />
       <div className="max-w-6xl mx-auto px-6 py-12 md:py-16">
         <div className="border-b border-[#1A1A1A]/10 pb-8 mb-10">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5">
@@ -93,7 +104,7 @@ export default async function CatalogueIndexPage() {
 
         <div className="space-y-12">
           {groups.map((group) => (
-            <section key={group.title} id={normalizeAnchor(group.title)} className="scroll-mt-28">
+            <section key={group.title} id={normalizeAnchor(group.title)} className="scroll-mt-[168px] lg:scroll-mt-[208px]">
               <div className="flex items-baseline justify-between border-b border-[#1A1A1A]/10 pb-3 mb-4">
                 <h2 className="text-2xl md:text-3xl font-normal">{group.title}</h2>
                 <span className="font-sans text-[9px] uppercase tracking-widest text-[#1A1A1A]/40">

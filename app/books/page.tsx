@@ -22,6 +22,7 @@ import { CoverflowCarousel } from '@/components/ui/coverflow-carousel';
 import SanityImg from '../components/SanityImage';
 import { toCoverflowSlides } from '../lib/coverflow';
 import BundlesSection, { type Bundle, type BundleBook } from '../components/BundlesSection';
+import CategoryTabBar, { type CategoryTab } from '../components/CategoryTabBar';
 
 interface Category {
   _id: string;
@@ -285,6 +286,15 @@ export default function BooksPage() {
   }, [searchQuery, fuseIndex]);
 
   const isSearching = searchQuery.trim() !== '';
+  const categoryTabs = useMemo<CategoryTab[]>(
+    () => themes.map((theme) => ({
+      id: theme.category._id,
+      title: theme.category.title,
+      count: theme.books.length,
+      anchor: theme.anchor,
+    })),
+    [themes]
+  );
 
   useEffect(() => {
     if (loading || !urlBookId) return;
@@ -496,7 +506,12 @@ export default function BooksPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FBFBFA] text-[#1A1A1A] font-serif selection:bg-[#7D5A34]/20 relative">
+    <div id="catalogue-top" className="min-h-screen bg-[#FBFBFA] text-[#1A1A1A] font-serif selection:bg-[#7D5A34]/20 relative scroll-mt-[168px] lg:scroll-mt-[208px]">
+      <CategoryTabBar
+        categories={categoryTabs}
+        topAnchorId="catalogue-top"
+        deepLinkId={urlBookId}
+      />
 
       <main className="max-w-7xl mx-auto px-6 py-10 flex flex-col lg:flex-row gap-8">
 
@@ -656,7 +671,7 @@ export default function BooksPage() {
                   <section
                     key={theme.category._id}
                     id={theme.anchor}
-                    className="mb-16 border-b border-[#1A1A1A]/10 pb-12 scroll-mt-32"
+                    className="mb-16 border-b border-[#1A1A1A]/10 pb-12 scroll-mt-[168px] lg:scroll-mt-[208px]"
                   >
                     <div className="flex justify-between items-baseline mb-8">
                       <div>
